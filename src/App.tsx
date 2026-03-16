@@ -1,10 +1,115 @@
 import { useState, useEffect } from "react";
 
-// ─── SCIENCE-BASED SUPPLEMENTS ────────────────────────────────────────────────
-// Only includes supplements with consistent, replicated human trial evidence.
-// Evidence ratings: ✅ Strong | ⚠️ Moderate | ❌ Weak/Insufficient
+// ─── TYPES ────────────────────────────────────────────────────────────────────
 
-const SUPPLEMENTS = [
+interface Exercise {
+  name: string;
+  sets?: string;
+  reps?: string;
+  work?: string;
+  rest?: string;
+  duration?: string;
+  intensity?: string;
+  note?: string;
+}
+
+interface Block {
+  block: string;
+  type: string;
+  exercises: Exercise[];
+}
+
+interface SessionConfig {
+  emoji: string;
+  goal: string;
+  duration: string;
+  optimalTime: string;
+  scienceNote: string;
+  format: string;
+  blockRest: string | null;
+  structure: Block[];
+  progressions: string[];
+}
+
+interface LoggedSession {
+  id: number;
+  type: string;
+  intensity: string;
+  notes: string;
+  completedExercises: string[];
+  duration: string;
+  createdAt: string;
+}
+
+interface ProteinResult {
+  low: string;
+  high: string;
+  kg: string;
+}
+
+interface ScienceItem {
+  rank: string;
+  label: string;
+  impact: string;
+  note: string;
+}
+
+interface ScheduleDay {
+  day: string;
+  session: string;
+  emoji: string;
+  note: string;
+}
+
+interface Supplement {
+  name: string;
+  timing: string;
+  evidence: string;
+  goal: string;
+  why: string;
+  dose: string;
+  caution: string;
+}
+
+interface InsufficientItem {
+  name: string;
+  reason: string;
+}
+
+interface NutritionItem {
+  label: string;
+  value: string;
+  note: string;
+}
+
+interface ProteinSource {
+  food: string;
+  protein: string;
+}
+
+interface WeightStorage {
+  weight: string;
+  unit: string;
+}
+
+// ─── REMINDER HELPERS ─────────────────────────────────────────────────────────
+
+const getTodayKey = (): string => new Date().toISOString().slice(0, 10);
+
+const getScheduledHour = (): number => {
+  const day = new Date().getDay(); // 0 = Sun, 6 = Sat
+  return day === 0 || day === 6 ? 10 : 8;
+};
+
+const getTodaySession = (): string => {
+  const day = new Date().getDay();
+  const map: Record<number, string> = { 1: "🏃 HIIT Run", 2: "💪 Upper Body", 3: "🧘 Active Recovery", 4: "🦵 Lower Body", 6: "🔥 Full Body Circuit" };
+  return map[day] ?? "😴 Rest day — recover well";
+};
+
+// ─── SCIENCE-BASED SUPPLEMENTS ────────────────────────────────────────────────
+
+const SUPPLEMENTS: Supplement[] = [
   {
     name: "Creatine Monohydrate",
     timing: "3–5g daily — any time, consistency matters more than timing",
@@ -20,7 +125,7 @@ const SUPPLEMENTS = [
     evidence: "✅ Strong",
     goal: "Performance · Fat Oxidation · HIIT Output",
     why: "Well-supported for increasing power output, endurance, and fat oxidation during exercise. Particularly effective for HIIT sessions. A 70kg person should take ~210–420mg — roughly 2–4 espressos.",
-    dose: "3mg/kg is effective with fewer side effects. 6mg/kg is the upper evidence-supported range. Avoid within 6–8 hours of sleep — disrupted sleep significantly harms fat loss and recovery.",
+    dose: "3mg/kg is effective with fewer side effects. 6mg/kg is the upper evidence-supported range. Avoid within 6–8 hours of sleep.",
     caution: "Tolerance develops with daily use. Cycling (5 days on / 2 days off) helps maintain effectiveness. Do not use as a replacement for adequate sleep.",
   },
   {
@@ -28,7 +133,7 @@ const SUPPLEMENTS = [
     timing: "Whey post-workout. Casein pre-sleep if daily protein target is hard to meet from food.",
     evidence: "✅ Strong",
     goal: "Muscle Protein Synthesis · Muscle Retention in Deficit",
-    why: "Effective when whole food protein is insufficient to meet daily targets. Whey is rapidly absorbed — useful post-workout. Casein is slow-digesting — useful before sleep for overnight muscle protein synthesis. Food sources are preferable when achievable.",
+    why: "Effective when whole food protein is insufficient to meet daily targets. Whey is rapidly absorbed — useful post-workout. Casein is slow-digesting — useful before sleep for overnight muscle protein synthesis.",
     dose: "Use only to bridge the gap to your daily target (1.6–2.2g/kg). Not necessary if hitting targets through food.",
     caution: "Supplements do not outperform equivalent protein from whole foods. Prioritise chicken, fish, eggs, Greek yoghurt, cottage cheese first.",
   },
@@ -37,7 +142,7 @@ const SUPPLEMENTS = [
     timing: "1000–2000 IU daily with a fatty meal",
     evidence: "⚠️ Moderate",
     goal: "Muscle Function · Immune Health · Hormonal Support",
-    why: "Deficiency is extremely common, particularly in Iceland where sunlight is limited for much of the year. Deficiency is associated with reduced muscle function and testosterone levels. Supplementation in deficient individuals shows performance improvements. Evidence is weaker in those with adequate levels.",
+    why: "Deficiency is extremely common, particularly in Iceland where sunlight is limited for much of the year. Deficiency is associated with reduced muscle function and testosterone levels.",
     dose: "1000–2000 IU/day is a safe, conservative dose. Testing blood levels (25-OH Vitamin D) is the most accurate approach — aim for 50–80 nmol/L.",
     caution: "Particularly relevant given your location in Iceland. High doses (>4000 IU/day) long-term without monitoring are not recommended.",
   },
@@ -46,8 +151,8 @@ const SUPPLEMENTS = [
     timing: "2–3g combined EPA+DHA daily, with meals",
     evidence: "⚠️ Moderate",
     goal: "Recovery · Inflammation Reduction · Joint Health",
-    why: "Evidence supports reduced exercise-induced muscle soreness and inflammation with consistent supplementation. Some studies show modest muscle protein synthesis benefits. Joint health support is relevant for high-volume bodyweight training. Evidence is not as strong as creatine or caffeine.",
-    dose: "2–3g combined EPA+DHA per day from fish oil or algae-based sources. Check the EPA+DHA content specifically — not total fish oil volume.",
+    why: "Evidence supports reduced exercise-induced muscle soreness and inflammation with consistent supplementation. Some studies show modest muscle protein synthesis benefits.",
+    dose: "2–3g combined EPA+DHA per day. Check the EPA+DHA content specifically — not total fish oil volume.",
     caution: "Evidence is supportive but not conclusive for performance. Most consistent benefit is for recovery and inflammation.",
   },
   {
@@ -55,8 +160,8 @@ const SUPPLEMENTS = [
     timing: "3.2–6.4g daily, split into doses to reduce tingling",
     evidence: "⚠️ Moderate",
     goal: "Muscular Endurance · HIIT Capacity",
-    why: "Increases muscle carnosine, buffering acid during high-intensity exercise. Most relevant for efforts lasting 1–4 minutes — directly applicable to your 6-minute EDT blocks and sprint intervals. Meta-analyses show modest but consistent improvements in high-intensity endurance.",
-    dose: "3.2g/day minimum effective dose. Split into 800mg doses to minimise paraesthesia (harmless skin tingling). Takes 4+ weeks of consistent use to saturate muscle carnosine.",
+    why: "Increases muscle carnosine, buffering acid during high-intensity exercise. Most relevant for efforts lasting 1–4 minutes — directly applicable to your 6-minute EDT blocks and sprint intervals.",
+    dose: "3.2g/day minimum effective dose. Split into 800mg doses to minimise paraesthesia. Takes 4+ weeks to saturate muscle carnosine.",
     caution: "Tingling sensation (paraesthesia) is harmless but uncomfortable at full doses. Evidence is moderate — not as robust as creatine.",
   },
   {
@@ -64,31 +169,29 @@ const SUPPLEMENTS = [
     timing: "200–400mg elemental magnesium before sleep",
     evidence: "⚠️ Moderate",
     goal: "Sleep Quality · Recovery · Muscle Function",
-    why: "Deficiency is common in athletes due to sweat losses. Involved in over 300 enzymatic processes including muscle contraction and protein synthesis. Sleep quality improvement with supplementation is supported in deficient individuals. Sleep is one of the most evidence-backed fat loss and recovery levers.",
+    why: "Deficiency is common in athletes due to sweat losses. Involved in over 300 enzymatic processes including muscle contraction and protein synthesis. Sleep quality improvement is supported in deficient individuals.",
     dose: "200–400mg elemental magnesium as glycinate or malate (better absorbed than oxide). Pre-sleep timing leverages relaxation effect.",
     caution: "Magnesium oxide has poor bioavailability — avoid. Glycinate or malate forms are preferable.",
   },
 ];
 
-// Supplements with insufficient evidence — included for transparency
-const INSUFFICIENT_EVIDENCE = [
-  { name: "BCAAs", reason: "Redundant if daily protein target is met. No consistent benefit over whole protein sources in evidence." },
+const INSUFFICIENT_EVIDENCE: InsufficientItem[] = [
+  { name: "BCAAs", reason: "Redundant if daily protein target is met. No consistent benefit over whole protein sources." },
   { name: "Fat burners / thermogenics", reason: "Most ingredients lack robust evidence. Those that work (caffeine) are already listed above." },
   { name: "Glutamine", reason: "No consistent evidence for muscle gain or fat loss in healthy, well-nourished athletes." },
   { name: "HMB", reason: "Mixed evidence. Some benefit in untrained individuals — not well supported in advanced athletes." },
   { name: "Testosterone boosters", reason: "No supplement has robust human evidence for meaningful natural testosterone elevation." },
 ];
 
-// ─── PROTEIN CALCULATOR ────────────────────────────────────────────────────────
-const calcProtein = (weight, unit, goal) => {
-  const kg = unit === "lbs" ? weight * 0.453592 : parseFloat(weight);
+// ─── PROTEIN ──────────────────────────────────────────────────────────────────
+
+const calcProtein = (weight: string, unit: string): ProteinResult | null => {
+  const kg = unit === "lbs" ? parseFloat(weight) * 0.453592 : parseFloat(weight);
   if (!kg || kg <= 0) return null;
-  const low = (kg * 1.6).toFixed(0);
-  const high = (kg * 2.2).toFixed(0);
-  return { low, high, kg: kg.toFixed(1) };
+  return { low: (kg * 1.6).toFixed(0), high: (kg * 2.2).toFixed(0), kg: kg.toFixed(1) };
 };
 
-const PROTEIN_SOURCES = [
+const PROTEIN_SOURCES: ProteinSource[] = [
   { food: "Chicken breast (100g cooked)", protein: "31g" },
   { food: "Salmon (100g)", protein: "25g" },
   { food: "Eggs (1 large)", protein: "6g" },
@@ -101,15 +204,24 @@ const PROTEIN_SOURCES = [
   { food: "Tofu firm (100g)", protein: "8g" },
 ];
 
-// ─── TRAINING MODULES (unchanged from previous) ───────────────────────────────
-const SCIENCE_HIERARCHY = [
-  { rank: "01", label: "Caloric Deficit + High Protein", impact: "~70–80% of fat loss outcome", note: "No training plan outperforms a poor diet. Aim for 0.5–1% bodyweight loss/week. Protein: 1.6–2.2g/kg/day to preserve muscle during deficit." },
-  { rank: "02", label: "HIIT Training", impact: "Well-supported EPOC effect", note: "HIIT produces meaningful excess post-exercise oxygen consumption (EPOC). Sprint intervals and high-density circuits are evidence-backed for body composition." },
-  { rank: "03", label: "Compound Strength Training", impact: "Preserves muscle = raises RMR", note: "Muscle tissue burns more calories at rest than fat tissue. Preserving muscle during a deficit is critical for long-term fat loss and metabolic rate." },
+const NUTRITION: NutritionItem[] = [
+  { label: "Caloric Deficit", value: "~300–500 kcal/day below TDEE", note: "0.5–1% bodyweight loss per week is the evidence-backed sweet spot." },
+  { label: "Protein Intake", value: "1.6–2.2g per kg bodyweight/day", note: "Upper end (2.2g/kg) recommended when training hard in a deficit." },
+  { label: "Post-Workout Window", value: "Within 2 hours of training", note: "Consume 30–40g protein post-session. (Aragon & Schoenfeld, 2013)" },
+  { label: "Carbohydrate Timing", value: "Around training sessions", note: "Total daily intake matters more than precise timing." },
+  { label: "Fasted Training", value: "Optional — not essential", note: "Does not consistently produce greater fat loss when total daily calories are equal. (Schoenfeld et al., 2014)" },
+];
+
+// ─── TRAINING MODULES ─────────────────────────────────────────────────────────
+
+const SCIENCE_HIERARCHY: ScienceItem[] = [
+  { rank: "01", label: "Caloric Deficit + High Protein", impact: "~70–80% of fat loss outcome", note: "No training plan outperforms a poor diet. Aim for 0.5–1% bodyweight loss/week. Protein: 1.6–2.2g/kg/day." },
+  { rank: "02", label: "HIIT Training", impact: "Well-supported EPOC effect", note: "HIIT produces meaningful excess post-exercise oxygen consumption. Sprint intervals and high-density circuits are evidence-backed." },
+  { rank: "03", label: "Compound Strength Training", impact: "Preserves muscle = raises RMR", note: "Preserving muscle during a deficit is critical for long-term fat loss and metabolic rate." },
   { rank: "04", label: "Training Timing", impact: "Secondary — consistency beats optimisation", note: "Afternoon (2–5pm) shows marginal performance benefits. The best time to train is the time you will train consistently." },
 ];
 
-const WEEKLY_SCHEDULE = [
+const WEEKLY_SCHEDULE: ScheduleDay[] = [
   { day: "Monday", session: "HIIT Run", emoji: "🏃", note: "Fresh legs — maximum sprint output" },
   { day: "Tuesday", session: "Upper Body", emoji: "💪", note: "Legs recovered — no interference" },
   { day: "Wednesday", session: "Active Recovery", emoji: "🧘", note: "Mobility + walk — accelerates recovery" },
@@ -119,7 +231,7 @@ const WEEKLY_SCHEDULE = [
   { day: "Sunday", session: "Rest", emoji: "😴", note: "Full rest — prepare for next week" },
 ];
 
-const SESSIONS = {
+const SESSIONS: Record<string, SessionConfig> = {
   "HIIT Run": {
     emoji: "🏃", goal: "EPOC · Cardiovascular Fat Burn", duration: "30 min",
     optimalTime: "Afternoon (2–5pm) for max sprint output. Morning fine if more consistent.",
@@ -127,7 +239,7 @@ const SESSIONS = {
     format: "Sprint Intervals — 30s all-out / 90s walk", blockRest: null,
     structure: [
       { block: "Warm-Up", type: "steady", exercises: [{ name: "Easy Jog", duration: "5 min", intensity: "Zone 2", note: "Gradual HR elevation. Prepare tendons and joints." }] },
-      { block: "HIIT Core", type: "hiit", exercises: [{ name: "Sprint Intervals", sets: "8 rounds", work: "30 sec", rest: "90 sec walk", intensity: "Zone 5 — all-out", note: "Do not shorten rest — incomplete recovery reduces sprint quality and total output." }] },
+      { block: "HIIT Core", type: "hiit", exercises: [{ name: "Sprint Intervals", sets: "8 rounds", work: "30 sec", rest: "90 sec walk", intensity: "Zone 5 — all-out", note: "Do not shorten rest — incomplete recovery reduces sprint quality." }] },
       { block: "Finish", type: "steady", exercises: [{ name: "Steady Jog", duration: "5 min", intensity: "Zone 2", note: "Gradual HR reduction." }, { name: "Cooldown Walk", duration: "4 min", intensity: "Zone 1", note: "HR below 100 bpm before finishing." }] },
     ],
     progressions: ["Week 1–2: 6 × (30s / 90s)", "Week 3–4: 8 × (30s / 90s)", "Week 5–6: 10 × (30s / 90s)", "Week 7+: 10 × (40s / 80s)"],
@@ -138,10 +250,10 @@ const SESSIONS = {
     scienceNote: "Compound upper body movements preserve muscle during caloric deficit. EDT format keeps HR elevated without sacrificing strength stimulus.",
     format: "4 Blocks × 6 min EDT — alternating push/pull", blockRest: "90 sec between blocks (75s at wk 3, 60s at wk 5)",
     structure: [
-      { block: "Block 1 — Primary Pull / Push", type: "strength", exercises: [{ name: "Weighted Pull-ups", sets: "6 min block", reps: "4–6 reps/set", rest: "Alternate with B", note: "Add 5kg vest when 6+ reps feel easy. 3 sec negative. Full dead hang." }, { name: "Chest-Lean Dips", sets: "6 min block", reps: "8–10 reps/set", rest: "Alternate with A", note: "Lean 30° to load chest. Full lockout at top." }] },
+      { block: "Block 1 — Primary Pull / Push", type: "strength", exercises: [{ name: "Weighted Pull-ups", sets: "6 min block", reps: "4–6 reps/set", rest: "Alternate with B", note: "Add 5kg vest when 6+ reps feel easy. 3 sec negative." }, { name: "Chest-Lean Dips", sets: "6 min block", reps: "8–10 reps/set", rest: "Alternate with A", note: "Lean 30° to load chest. Full lockout at top." }] },
       { block: "Block 2 — Unilateral Push / Row", type: "strength", exercises: [{ name: "Archer Push-ups", sets: "6 min block", reps: "6–8 each side", rest: "Alternate with B", note: "Straight arm fully extended. 3 sec controlled descent." }, { name: "Inverted Rows", sets: "6 min block", reps: "10–12 reps/set", rest: "Alternate with A", note: "Elevate feet to increase difficulty. Pull chest to bar." }] },
       { block: "Block 3 — Overhead / Core", type: "strength", exercises: [{ name: "Handstand Push-ups", sets: "6 min block", reps: "5–7 reps/set", rest: "Alternate with B", note: "Wall-assisted. Head to floor. Progress: wall → freestanding → deficit." }, { name: "Hanging Leg Raises", sets: "6 min block", reps: "10–12 reps/set", rest: "Alternate with A", note: "No momentum. 2 sec hold at peak." }] },
-      { block: "Block 4 — HIIT Finisher 🔥", type: "hiit", exercises: [{ name: "Burpee Pull-ups 🔥", sets: "6 min block", work: "Max reps continuous", rest: "Only on form failure", note: "Keep HR zone 4–5. Highest calorie burn movement." }, { name: "Mountain Climbers 🔥", sets: "6 min block", work: "45 sec on / 15 sec off", rest: "Alternate with A", note: "Full knee drive. Shoulders over wrists. Hips level." }] },
+      { block: "Block 4 — HIIT Finisher 🔥", type: "hiit", exercises: [{ name: "Burpee Pull-ups 🔥", sets: "6 min block", work: "Max reps continuous", rest: "Only on form failure", note: "Keep HR zone 4–5." }, { name: "Mountain Climbers 🔥", sets: "6 min block", work: "45 sec on / 15 sec off", rest: "Alternate with A", note: "Full knee drive. Shoulders over wrists. Hips level." }] },
     ],
     progressions: ["Track total reps per block — beat it each session", "Pull-up plateau: slow to 4 sec negative, or add vest", "Block rest: 90s (wk 1) → 75s (wk 3) → 60s (wk 5)"],
   },
@@ -151,10 +263,10 @@ const SESSIONS = {
     scienceNote: "Lower body compound movements engage largest muscle groups — highest calorie burn and muscle retention stimulus.",
     format: "4 Blocks × 6 min EDT — alternating strength/explosive", blockRest: "90 sec between blocks (75s at wk 3, 60s at wk 5)",
     structure: [
-      { block: "Block 1 — Single Leg Strength", type: "strength", exercises: [{ name: "Pistol Squats", sets: "6 min block", reps: "4–6 each leg/set", rest: "Alternate with B", note: "Full depth. TRX-assisted if needed. Progress: assisted → counterbalance → full → weighted." }, { name: "Jump Squats 🔥", sets: "6 min block", work: "45 sec on / 15 sec off", rest: "Alternate with A", note: "Explode through heels. Soft landing through hips and knees." }] },
-      { block: "Block 2 — Bilateral Strength / Cardio", type: "strength", exercises: [{ name: "Bulgarian Split Squats", sets: "6 min block", reps: "8–10 each leg", rest: "Alternate with B", note: "Rear foot elevated. Front shin vertical. Add vest to progress." }, { name: "High Knees 🔥", sets: "6 min block", work: "45 sec on / 15 sec off", rest: "Alternate with A", note: "Knees above hip height. Arms active. Upright torso." }] },
-      { block: "Block 3 — Posterior Chain / Explosive", type: "strength", exercises: [{ name: "Nordic Hamstring Curls", sets: "6 min block", reps: "4–6 reps/set", rest: "Alternate with B", note: "3–4 sec descent. Hands assist concentric phase." }, { name: "Burpees 🔥", sets: "6 min block", work: "30 sec on / 30 sec off", rest: "Alternate with A", note: "Full extension at top. Chest to floor at bottom." }] },
-      { block: "Block 4 — Lateral + Core Finisher 🔥", type: "hiit", exercises: [{ name: "Lateral Lunges", sets: "6 min block", reps: "8 each side", rest: "Alternate with B", note: "Deep lateral load. Chest up, hinge at hip." }, { name: "Mountain Climbers 🔥", sets: "6 min block", work: "45 sec on / 15 sec off", rest: "Alternate with A", note: "Cross-body variation. Hips level." }] },
+      { block: "Block 1 — Single Leg Strength", type: "strength", exercises: [{ name: "Pistol Squats", sets: "6 min block", reps: "4–6 each leg/set", rest: "Alternate with B", note: "Full depth. TRX-assisted if needed." }, { name: "Jump Squats 🔥", sets: "6 min block", work: "45 sec on / 15 sec off", rest: "Alternate with A", note: "Explode through heels. Soft landing." }] },
+      { block: "Block 2 — Bilateral Strength / Cardio", type: "strength", exercises: [{ name: "Bulgarian Split Squats", sets: "6 min block", reps: "8–10 each leg", rest: "Alternate with B", note: "Rear foot elevated. Front shin vertical." }, { name: "High Knees 🔥", sets: "6 min block", work: "45 sec on / 15 sec off", rest: "Alternate with A", note: "Knees above hip height. Upright torso." }] },
+      { block: "Block 3 — Posterior Chain / Explosive", type: "strength", exercises: [{ name: "Nordic Hamstring Curls", sets: "6 min block", reps: "4–6 reps/set", rest: "Alternate with B", note: "3–4 sec descent. Hands assist concentric." }, { name: "Burpees 🔥", sets: "6 min block", work: "30 sec on / 30 sec off", rest: "Alternate with A", note: "Full extension at top. Chest to floor." }] },
+      { block: "Block 4 — Lateral + Core Finisher 🔥", type: "hiit", exercises: [{ name: "Lateral Lunges", sets: "6 min block", reps: "8 each side", rest: "Alternate with B", note: "Deep lateral load. Chest up." }, { name: "Mountain Climbers 🔥", sets: "6 min block", work: "45 sec on / 15 sec off", rest: "Alternate with A", note: "Cross-body variation. Hips level." }] },
     ],
     progressions: ["Pistol: TRX → counterbalance → full → weighted", "Nordic curl: eccentric only → partial → full rep", "Track jump squat height or burpee reps weekly"],
   },
@@ -171,8 +283,8 @@ const SESSIONS = {
         { name: "Dips", work: "Max reps", rest: "20 sec", reps: "10–15", note: "Upper push. Legs recover." },
         { name: "Pistol Squats", work: "6 each leg", rest: "20 sec", reps: "6 each side", note: "Max single-leg stimulus." },
         { name: "Mountain Climbers 🔥", work: "45 sec", rest: "20 sec", reps: "~30–40", note: "Core + cardio bridge." },
-        { name: "Hanging Leg Raises", work: "Max reps", rest: "20 sec", reps: "10–15", note: "Core strength. Controlled — no swinging." },
-        { name: "High Knees 🔥", work: "45 sec", rest: "2 min (round end)", reps: "~40–50", note: "Final HR spike. All-out to close the round." },
+        { name: "Hanging Leg Raises", work: "Max reps", rest: "20 sec", reps: "10–15", note: "Core strength. No swinging." },
+        { name: "High Knees 🔥", work: "45 sec", rest: "2 min (round end)", reps: "~40–50", note: "Final HR spike. All-out." },
       ] },
     ],
     progressions: ["Round 1: controlled baseline", "Round 2: match round 1", "Round 3: push harder", "Round 4: beat round 3 on everything"],
@@ -180,51 +292,127 @@ const SESSIONS = {
   "Active Recovery": {
     emoji: "🧘", goal: "Recovery · Mobility · Low-Intensity Fat Oxidation", duration: "20–30 min",
     optimalTime: "Any time. Morning often works well on recovery days.",
-    scienceNote: "Zone 2 walking promotes fat oxidation and active recovery without training stress. Mobility reduces injury risk.",
+    scienceNote: "Zone 2 walking promotes fat oxidation and active recovery without training stress.",
     format: "Mobility flow + Zone 2 walk — HR stays below Zone 2", blockRest: null,
     structure: [
-      { block: "Mobility Flow", type: "recovery", exercises: [{ name: "Hip 90/90 Stretch", duration: "2 × 60 sec each side", note: "Critical for pistol squat and lunge depth." }, { name: "Thoracic Rotation", duration: "2 × 10 reps each side", note: "Frees upper back from pulling strain." }, { name: "Shoulder Dislocates", duration: "2 × 10 reps", note: "Band or broomstick. Straight arms." }, { name: "Deep Squat Hold", duration: "3 × 45 sec", note: "Heels flat. Rock side to side." }] },
+      { block: "Mobility Flow", type: "recovery", exercises: [
+        { name: "Hip 90/90 Stretch", duration: "2 × 60 sec each side", note: "Critical for pistol squat depth." },
+        { name: "Thoracic Rotation", duration: "2 × 10 reps each side", note: "Frees upper back from pulling strain." },
+        { name: "Shoulder Dislocates", duration: "2 × 10 reps", note: "Band or broomstick. Straight arms." },
+        { name: "Deep Squat Hold", duration: "3 × 45 sec", note: "Heels flat. Rock side to side." },
+      ] },
       { block: "Zone 2 Walk", type: "recovery", exercises: [{ name: "Easy Walk", duration: "15–20 min", intensity: "Zone 1–2 conversational", note: "Low-intensity fat oxidation. Reduces DOMS." }] },
     ],
     progressions: ["Increase walk by 5 min every 2 weeks", "Track 90/90 and squat ROM improvements"],
   },
 };
 
-const INTENSITY_OPTIONS = ["😤 Destroyed me", "🔥 Very Hard", "💪 Hard", "😊 Moderate", "😴 Easy"];
-const SESSION_TYPES = Object.keys(SESSIONS);
-const formatDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-const formatTime = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const INTENSITY_OPTIONS: string[] = ["😤 Destroyed me", "🔥 Very Hard", "💪 Hard", "😊 Moderate", "😴 Easy"];
+const SESSION_TYPES: string[] = Object.keys(SESSIONS);
+
+const formatDate = (iso: string): string => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const formatTime = (iso: string): string => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const evidenceColor = (e: string): string => e.startsWith("✅") ? "#e8ff3a" : e.startsWith("⚠️") ? "#ffaa33" : "#ff6666";
+
+// ─── APP ──────────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [view, setView] = useState("plan");
-  const [sessions, setSessions] = useState([]);
-  const [selectedType, setSelectedType] = useState(null);
-  const [expandedBlock, setExpandedBlock] = useState({});
-  const [logForm, setLogForm] = useState({ type: "", intensity: "", notes: "", completedExercises: [], duration: "" });
-  const [saved, setSaved] = useState(false);
-  const [expandedSession, setExpandedSession] = useState(null);
-  const [scienceOpen, setScienceOpen] = useState(false);
-  const [scheduleOpen, setScheduleOpen] = useState(true);
-  const [proteinWeight, setProteinWeight] = useState("");
-  const [proteinUnit, setProteinUnit] = useState("kg");
-  const [expandedSupp, setExpandedSupp] = useState(null);
-  const [showInsufficient, setShowInsufficient] = useState(false);
+  const [view, setView] = useState<string>("plan");
+  const [sessions, setSessions] = useState<LoggedSession[]>([]);
+  const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [expandedBlock, setExpandedBlock] = useState<Record<string, boolean>>({});
+  const [logForm, setLogForm] = useState<{ type: string; intensity: string; notes: string; completedExercises: string[]; duration: string }>({ type: "", intensity: "", notes: "", completedExercises: [], duration: "" });
+  const [saved, setSaved] = useState<boolean>(false);
+  const [expandedSession, setExpandedSession] = useState<number | null>(null);
+  const [scienceOpen, setScienceOpen] = useState<boolean>(false);
+  const [scheduleOpen, setScheduleOpen] = useState<boolean>(true);
+  const [proteinWeight, setProteinWeight] = useState<string>("");
+  const [proteinUnit, setProteinUnit] = useState<string>("kg");
+  const [expandedSupp, setExpandedSupp] = useState<number | null>(null);
+  const [showInsufficient, setShowInsufficient] = useState<boolean>(false);
+  const [remindersEnabled, setRemindersEnabled] = useState<boolean>(false);
+  const [notifPermission, setNotifPermission] = useState<string>("default");
 
   useEffect(() => {
     try {
       const s = localStorage.getItem("trainlog_v4");
-      if (s) setSessions(JSON.parse(s));
+      if (s) setSessions(JSON.parse(s) as LoggedSession[]);
       const w = localStorage.getItem("trainlog_weight");
-      if (w) { const parsed = JSON.parse(w); setProteinWeight(parsed.weight); setProteinUnit(parsed.unit); }
+      if (w) { const parsed = JSON.parse(w) as WeightStorage; setProteinWeight(parsed.weight); setProteinUnit(parsed.unit); }
+      const r = localStorage.getItem("trainlog_reminders");
+      if (r) setRemindersEnabled(JSON.parse(r) as boolean);
+      if ("Notification" in window) setNotifPermission(Notification.permission);
     } catch {}
   }, []);
 
-  const persist = (updated) => { setSessions(updated); try { localStorage.setItem("trainlog_v4", JSON.stringify(updated)); } catch {} };
-  const saveWeight = (w, u) => { try { localStorage.setItem("trainlog_weight", JSON.stringify({ weight: w, unit: u })); } catch {} };
-  const toggleExercise = (name) => setLogForm((f) => ({ ...f, completedExercises: f.completedExercises.includes(name) ? f.completedExercises.filter((e) => e !== name) : [...f.completedExercises, name] }));
-  const toggleBlock = (k) => setExpandedBlock((p) => ({ ...p, [k]: p[k] === false }));
+  // ── Reminder ticker — checks every 60s ──────────────────────────────────────
+  useEffect(() => {
+    if (!remindersEnabled) return;
+    const check = (): void => {
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      const now = new Date();
+      const hour = now.getHours();
+      const min = now.getMinutes();
+      const scheduledHour = getScheduledHour();
+      const todayKey = getTodayKey();
+      const firedKey = `trainlog_fired_${todayKey}`;
+      if (hour === scheduledHour && min === 0) {
+        const alreadyFired = localStorage.getItem(firedKey);
+        if (!alreadyFired) {
+          const session = getTodaySession();
+          new Notification("⚙️ TRAINLOG — Time to train", {
+            body: `Today: ${session}\nGet your gear on. Let's go.`,
+            icon: "https://fav.farm/🏋️",
+          });
+          localStorage.setItem(firedKey, "1");
+        }
+      }
+    };
+    check();
+    const interval = setInterval(check, 60000);
+    return () => clearInterval(interval);
+  }, [remindersEnabled]);
 
-  const handleLog = () => {
+  const requestNotifications = async (): Promise<void> => {
+    if (!("Notification" in window)) return;
+    const perm = await Notification.requestPermission();
+    setNotifPermission(perm);
+    if (perm === "granted") {
+      setRemindersEnabled(true);
+      try { localStorage.setItem("trainlog_reminders", "true"); } catch {}
+      new Notification("⚙️ TRAINLOG reminders on!", { body: "Weekdays 8am · Weekends 10am. See you at the gym." });
+    }
+  };
+
+  const toggleReminders = (): void => {
+    const next = !remindersEnabled;
+    setRemindersEnabled(next);
+    try { localStorage.setItem("trainlog_reminders", JSON.stringify(next)); } catch {}
+  };
+
+  const persist = (updated: LoggedSession[]): void => {
+    setSessions(updated);
+    try { localStorage.setItem("trainlog_v4", JSON.stringify(updated)); } catch {}
+  };
+
+  const saveWeight = (w: string, u: string): void => {
+    try { localStorage.setItem("trainlog_weight", JSON.stringify({ weight: w, unit: u })); } catch {}
+  };
+
+  const toggleExercise = (name: string): void => {
+    setLogForm((f) => ({
+      ...f,
+      completedExercises: f.completedExercises.includes(name)
+        ? f.completedExercises.filter((e: string) => e !== name)
+        : [...f.completedExercises, name],
+    }));
+  };
+
+  const toggleBlock = (k: string): void => {
+    setExpandedBlock((p) => ({ ...p, [k]: p[k] === false }));
+  };
+
+  const handleLog = (): void => {
     if (!logForm.type || !logForm.intensity) return;
     persist([{ ...logForm, id: Date.now(), createdAt: new Date().toISOString() }, ...sessions]);
     setLogForm({ type: "", intensity: "", notes: "", completedExercises: [], duration: "" });
@@ -232,9 +420,7 @@ export default function App() {
   };
 
   const protein = calcProtein(proteinWeight, proteinUnit);
-  const totalMins = sessions.reduce((a, s) => a + (parseInt(s.duration) || 0), 0);
-
-  const evidenceColor = (e) => e.startsWith("✅") ? "#e8ff3a" : e.startsWith("⚠️") ? "#ffaa33" : "#ff6666";
+  const totalMins = sessions.reduce((a: number, s: LoggedSession) => a + (parseInt(s.duration) || 0), 0);
 
   return (
     <div style={{ minHeight: "100vh", background: "#0a0a0a", color: "#f0ede8", fontFamily: "'Courier New', monospace" }}>
@@ -279,9 +465,7 @@ export default function App() {
         .unit-btn{font-family:'Space Mono',monospace;font-size:.6rem;padding:9px 14px;border:1px solid #2a2a2a;background:#111;color:#666;cursor:pointer;transition:all .12s}
         .unit-btn.on{background:#1a1f00;border-color:#e8ff3a;color:#e8ff3a}
         .supp-card{border:1px solid #1e1e1e;background:#0f0f0f;overflow:hidden;transition:border-color .15s}
-        .supp-card:hover{border-color:#2a2a2a}
-        .supp-card.open{border-color:#e8ff3a}
-        .protein-bar-fill{height:100%;background:linear-gradient(90deg,#e8ff3a,#b8cc20);transition:width .6s ease;border-radius:2px}
+        .supp-card:hover{border-color:#2a2a2a}.supp-card.open{border-color:#e8ff3a}
       `}</style>
 
       {/* Header */}
@@ -293,7 +477,7 @@ export default function App() {
           Advanced · Muscle + Fat Loss · Evidence-Based
         </div>
         <div style={{ display: "flex", gap: "4px", marginTop: "14px", flexWrap: "wrap" }}>
-          {[["plan", "Plan"], ["nutrition", "Nutrition"], ["supplements", "Supplements"], ["log", "Log"], ["history", `History (${sessions.length})`], ["stats", "Stats"]].map(([v, l]) => (
+          {([["plan", "Plan"], ["nutrition", "Nutrition"], ["supplements", "Supplements"], ["log", "Log"], ["history", `History (${sessions.length})`], ["stats", "Stats"], ["settings", "⚙️"]] as [string, string][]).map(([v, l]) => (
             <button key={v} className={`nav ${view === v ? "on" : ""}`} onClick={() => setView(v)}>{l}</button>
           ))}
         </div>
@@ -301,34 +485,31 @@ export default function App() {
 
       <div style={{ padding: "18px 16px", maxWidth: "700px" }}>
 
-        {/* ── NUTRITION TAB ── */}
+        {/* ── NUTRITION ── */}
         {view === "nutrition" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-
-            {/* Protein calculator */}
             <div style={{ border: "1px solid #e8ff3a44", background: "#0c0f00", padding: "16px" }}>
               <div className="lbl" style={{ marginBottom: "10px" }}>⚗️ Daily Protein Target Calculator</div>
               <div className="mono" style={{ fontSize: ".57rem", color: "#777", marginBottom: "12px", lineHeight: 1.7 }}>
-                Enter your bodyweight to calculate your evidence-based protein range (1.6–2.2g/kg/day). Upper end recommended when training in a caloric deficit.
+                Enter your bodyweight to calculate your evidence-based protein range (1.6–2.2g/kg/day).
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "flex-end", marginBottom: "12px" }}>
                 <div style={{ flex: 1 }}>
                   <div className="lbl">Bodyweight</div>
                   <input className="inp" type="number" placeholder={proteinUnit === "kg" ? "e.g. 80" : "e.g. 176"}
                     value={proteinWeight}
-                    onChange={(e) => { setProteinWeight(e.target.value); saveWeight(e.target.value, proteinUnit); }} />
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setProteinWeight(e.target.value); saveWeight(e.target.value, proteinUnit); }} />
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                   <div className="lbl">Unit</div>
                   <div style={{ display: "flex", gap: "4px" }}>
-                    {["kg", "lbs"].map((u) => (
+                    {["kg", "lbs"].map((u: string) => (
                       <button key={u} className={`unit-btn ${proteinUnit === u ? "on" : ""}`}
                         onClick={() => { setProteinUnit(u); saveWeight(proteinWeight, u); }}>{u}</button>
                     ))}
                   </div>
                 </div>
               </div>
-
               {protein ? (
                 <div style={{ background: "#0a0a0a", border: "1px solid #2a2a2a", padding: "14px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "10px" }}>
@@ -344,7 +525,7 @@ export default function App() {
                     </div>
                   </div>
                   <div className="mono" style={{ fontSize: ".56rem", color: "#666", lineHeight: 1.7, borderLeft: "2px solid #e8ff3a44", paddingLeft: "9px" }}>
-                    Aim for <span style={{ color: "#e8ff3a" }}>{protein.high}g</span> on training days. On rest days, <span style={{ color: "#aaa" }}>{protein.low}g</span> is sufficient. Spread across 3–4 meals — each containing 30–40g — for optimal muscle protein synthesis signalling.
+                    Aim for <span style={{ color: "#e8ff3a" }}>{protein.high}g</span> on training days. Spread across 3–4 meals of 30–40g each.
                   </div>
                 </div>
               ) : (
@@ -352,58 +533,47 @@ export default function App() {
               )}
             </div>
 
-            {/* Post-workout reminder */}
             <div style={{ border: "1px solid #2a2a2a", background: "#0f0f0f", padding: "14px" }}>
               <div className="lbl" style={{ marginBottom: "8px" }}>⏱️ Post-Workout Protein Window</div>
               <div className="mono" style={{ fontSize: ".57rem", color: "#888", lineHeight: 1.7 }}>
-                Consume <span style={{ color: "#e8ff3a" }}>30–40g protein within 2 hours</span> of training. The anabolic window is wider than previously claimed — 2 hours is well-supported (Aragon & Schoenfeld, 2013). Whole food sources are preferable to supplements when achievable.
+                Consume <span style={{ color: "#e8ff3a" }}>30–40g protein within 2 hours</span> of training. (Aragon & Schoenfeld, 2013)
               </div>
             </div>
 
-            {/* Protein sources */}
             <div>
               <div className="lbl" style={{ marginBottom: "10px" }}>High-Protein Food Sources</div>
               <div style={{ border: "1px solid #1e1e1e", background: "#0f0f0f", overflow: "hidden" }}>
-                {PROTEIN_SOURCES.map((s, i) => (
-                  <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "9px 13px", borderBottom: i < PROTEIN_SOURCES.length - 1 ? "1px solid #161616" : "none", alignItems: "center" }}>
+                {PROTEIN_SOURCES.map((s: ProteinSource, i: number) => (
+                  <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "9px 13px", borderBottom: i < PROTEIN_SOURCES.length - 1 ? "1px solid #161616" : "none" }}>
                     <span className="mono" style={{ fontSize: ".58rem", color: "#888" }}>{s.food}</span>
-                    <span className="mono" style={{ fontSize: ".6rem", fontWeight: 700, color: "#e8ff3a", minWidth: "40px", textAlign: "right" }}>{s.protein}</span>
+                    <span className="mono" style={{ fontSize: ".6rem", fontWeight: 700, color: "#e8ff3a" }}>{s.protein}</span>
                   </div>
                 ))}
-              </div>
-              <div className="mono" style={{ fontSize: ".54rem", color: "#555", marginTop: "8px", lineHeight: 1.6 }}>
-                Note: Skyr is included as it is widely available in Iceland and has a comparable protein profile to Greek yoghurt.
               </div>
             </div>
 
-            {/* Caloric deficit reminder */}
             <div style={{ border: "1px solid #2a2a2a", background: "#0f0f0f", padding: "14px" }}>
               <div className="lbl" style={{ marginBottom: "8px" }}>🎯 Caloric Deficit Guidance</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                {[
-                  ["Target deficit", "300–500 kcal/day below TDEE"],
-                  ["Rate of loss", "0.5–1% of bodyweight per week"],
-                  ["Why not faster", "Faster deficits increase lean mass loss — counterproductive for your goals"],
-                  ["Thermic effect", "Protein burns ~25–30% of its calories in digestion — another reason to prioritise it"],
-                ].map(([l, v]) => (
-                  <div key={l} style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "4px" }}>
-                    <span className="mono" style={{ fontSize: ".57rem", color: "#666" }}>{l}</span>
-                    <span className="mono" style={{ fontSize: ".57rem", color: "#e8ff3a" }}>{v}</span>
+              {NUTRITION.map((n: NutritionItem, i: number) => (
+                <div key={i} style={{ marginBottom: i < NUTRITION.length - 1 ? "10px" : 0, paddingBottom: i < NUTRITION.length - 1 ? "10px" : 0, borderBottom: i < NUTRITION.length - 1 ? "1px solid #1a1a1a" : "none" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "4px", marginBottom: "3px" }}>
+                    <span className="mono" style={{ fontSize: ".57rem", color: "#666" }}>{n.label}</span>
+                    <span className="mono" style={{ fontSize: ".57rem", color: "#e8ff3a" }}>{n.value}</span>
                   </div>
-                ))}
-              </div>
+                  <div className="mono" style={{ fontSize: ".54rem", color: "#555", lineHeight: 1.6 }}>{n.note}</div>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        {/* ── SUPPLEMENTS TAB ── */}
+        {/* ── SUPPLEMENTS ── */}
         {view === "supplements" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             <div className="mono" style={{ fontSize: ".56rem", color: "#555", marginBottom: "4px", lineHeight: 1.7 }}>
-              Only supplements with consistent, replicated human trial evidence are listed. Evidence ratings: <span style={{ color: "#e8ff3a" }}>✅ Strong</span> · <span style={{ color: "#ffaa33" }}>⚠️ Moderate</span>
+              Only supplements with consistent, replicated human trial evidence. <span style={{ color: "#e8ff3a" }}>✅ Strong</span> · <span style={{ color: "#ffaa33" }}>⚠️ Moderate</span>
             </div>
-
-            {SUPPLEMENTS.map((s, i) => {
+            {SUPPLEMENTS.map((s: Supplement, i: number) => {
               const isOpen = expandedSupp === i;
               return (
                 <div key={i} className={`supp-card ${isOpen ? "open" : ""}`}>
@@ -412,25 +582,17 @@ export default function App() {
                     <div style={{ flex: 1 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
                         <div className="mono" style={{ fontSize: ".7rem", fontWeight: 700, color: "#f0ede8" }}>{s.name}</div>
-                        <span style={{ fontFamily: "'Space Mono',monospace", fontSize: ".5rem", padding: "2px 7px", border: `1px solid ${evidenceColor(s.evidence)}44`, color: evidenceColor(s.evidence), textTransform: "uppercase" }}>
-                          {s.evidence}
-                        </span>
+                        <span style={{ fontFamily: "'Space Mono',monospace", fontSize: ".5rem", padding: "2px 7px", border: `1px solid ${evidenceColor(s.evidence)}44`, color: evidenceColor(s.evidence), textTransform: "uppercase" }}>{s.evidence}</span>
                       </div>
                       <div className="mono" style={{ fontSize: ".54rem", color: "#666", marginTop: "3px" }}>{s.goal}</div>
                       <div className="mono" style={{ fontSize: ".54rem", color: "#888", marginTop: "4px" }}>{s.timing}</div>
                     </div>
-                    <span className="mono" style={{ fontSize: ".64rem", color: isOpen ? "#e8ff3a" : "#333", marginLeft: "10px", marginTop: "2px" }}>{isOpen ? "▲" : "▼"}</span>
+                    <span className="mono" style={{ fontSize: ".64rem", color: isOpen ? "#e8ff3a" : "#333", marginLeft: "10px" }}>{isOpen ? "▲" : "▼"}</span>
                   </div>
                   {isOpen && (
                     <div style={{ borderTop: "1px solid #181818", padding: "13px", display: "flex", flexDirection: "column", gap: "10px" }}>
-                      <div>
-                        <div className="lbl" style={{ marginBottom: "5px" }}>Why it works</div>
-                        <div className="mono" style={{ fontSize: ".56rem", color: "#888", lineHeight: 1.7 }}>{s.why}</div>
-                      </div>
-                      <div>
-                        <div className="lbl" style={{ marginBottom: "5px" }}>Dosage</div>
-                        <div className="mono" style={{ fontSize: ".56rem", color: "#e8ff3a", lineHeight: 1.7 }}>{s.dose}</div>
-                      </div>
+                      <div><div className="lbl" style={{ marginBottom: "5px" }}>Why it works</div><div className="mono" style={{ fontSize: ".56rem", color: "#888", lineHeight: 1.7 }}>{s.why}</div></div>
+                      <div><div className="lbl" style={{ marginBottom: "5px" }}>Dosage</div><div className="mono" style={{ fontSize: ".56rem", color: "#e8ff3a", lineHeight: 1.7 }}>{s.dose}</div></div>
                       <div style={{ borderLeft: "2px solid #ff883344", paddingLeft: "9px" }}>
                         <div className="mono" style={{ fontSize: ".54rem", color: "#ff8833", marginBottom: "3px", letterSpacing: ".1em", textTransform: "uppercase" }}>Note</div>
                         <div className="mono" style={{ fontSize: ".55rem", color: "#777", lineHeight: 1.7 }}>{s.caution}</div>
@@ -440,16 +602,14 @@ export default function App() {
                 </div>
               );
             })}
-
-            {/* Insufficient evidence */}
-            <div style={{ marginTop: "6px" }}>
-              <div className="sec-hdr" onClick={() => setShowInsufficient(o => !o)}>
-                <span className="mono" style={{ fontSize: ".58rem", fontWeight: 700, color: "#555", letterSpacing: ".1em" }}>❌ INSUFFICIENT EVIDENCE — AVOID OR SKIP</span>
+            <div>
+              <div className="sec-hdr" onClick={() => setShowInsufficient((o: boolean) => !o)}>
+                <span className="mono" style={{ fontSize: ".58rem", fontWeight: 700, color: "#555", letterSpacing: ".1em" }}>❌ INSUFFICIENT EVIDENCE — SKIP</span>
                 <span className="mono" style={{ fontSize: ".58rem", color: "#444" }}>{showInsufficient ? "▲" : "▼"}</span>
               </div>
               {showInsufficient && (
                 <div style={{ border: "1px solid #1e1e1e", borderTop: "none", background: "#0c0c0c", padding: "13px", display: "flex", flexDirection: "column", gap: "9px" }}>
-                  {INSUFFICIENT_EVIDENCE.map((s, i) => (
+                  {INSUFFICIENT_EVIDENCE.map((s: InsufficientItem, i: number) => (
                     <div key={i} style={{ paddingBottom: i < INSUFFICIENT_EVIDENCE.length - 1 ? "9px" : 0, borderBottom: i < INSUFFICIENT_EVIDENCE.length - 1 ? "1px solid #161616" : "none" }}>
                       <div className="mono" style={{ fontSize: ".62rem", fontWeight: 700, color: "#555", marginBottom: "3px" }}>{s.name}</div>
                       <div className="mono" style={{ fontSize: ".54rem", color: "#444", lineHeight: 1.6 }}>{s.reason}</div>
@@ -461,12 +621,12 @@ export default function App() {
           </div>
         )}
 
-        {/* ── PLAN TAB ── */}
+        {/* ── PLAN ── */}
         {view === "plan" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "7px" }}>
             {protein && (
               <div style={{ background: "#1a1f00", border: "1px solid #e8ff3a44", padding: "11px 13px", marginBottom: "4px" }}>
-                <div className="mono" style={{ fontSize: ".57rem", color: "#e8ff3a", letterSpacing: ".1em" }}>
+                <div className="mono" style={{ fontSize: ".57rem", color: "#e8ff3a" }}>
                   🎯 DAILY PROTEIN TARGET: <span style={{ fontSize: ".7rem", fontWeight: 700 }}>{protein.low}–{protein.high}g</span>
                   <span style={{ color: "#666", marginLeft: "8px" }}>({protein.kg}kg bodyweight)</span>
                 </div>
@@ -477,15 +637,14 @@ export default function App() {
                 <div className="mono" style={{ fontSize: ".57rem", color: "#555" }}>→ Set your bodyweight in Nutrition tab to see your protein target here</div>
               </div>
             )}
-
             <div>
-              <div className="sec-hdr" onClick={() => setScienceOpen(o => !o)}>
+              <div className="sec-hdr" onClick={() => setScienceOpen((o: boolean) => !o)}>
                 <span className="mono" style={{ fontSize: ".58rem", fontWeight: 700, color: "#e8ff3a", letterSpacing: ".11em" }}>⚗️ FAT LOSS PRIORITY HIERARCHY</span>
                 <span className="mono" style={{ fontSize: ".58rem", color: "#444" }}>{scienceOpen ? "▲" : "▼"}</span>
               </div>
               {scienceOpen && (
                 <div style={{ border: "1px solid #1e1e1e", borderTop: "none", background: "#0c0c0c", padding: "13px" }}>
-                  {SCIENCE_HIERARCHY.map((s, i) => (
+                  {SCIENCE_HIERARCHY.map((s: ScienceItem, i: number) => (
                     <div key={i} style={{ display: "flex", gap: "13px", marginBottom: i < SCIENCE_HIERARCHY.length - 1 ? "13px" : 0, paddingBottom: i < SCIENCE_HIERARCHY.length - 1 ? "13px" : 0, borderBottom: i < SCIENCE_HIERARCHY.length - 1 ? "1px solid #181818" : "none" }}>
                       <div className="sci-rank">{s.rank}</div>
                       <div>
@@ -498,15 +657,14 @@ export default function App() {
                 </div>
               )}
             </div>
-
             <div>
-              <div className="sec-hdr" onClick={() => setScheduleOpen(o => !o)}>
+              <div className="sec-hdr" onClick={() => setScheduleOpen((o: boolean) => !o)}>
                 <span className="mono" style={{ fontSize: ".58rem", fontWeight: 700, color: "#e8ff3a", letterSpacing: ".11em" }}>🗓️ WEEKLY SCHEDULE</span>
                 <span className="mono" style={{ fontSize: ".58rem", color: "#444" }}>{scheduleOpen ? "▲" : "▼"}</span>
               </div>
               {scheduleOpen && (
                 <div style={{ border: "1px solid #1e1e1e", borderTop: "none", background: "#0c0c0c" }}>
-                  {WEEKLY_SCHEDULE.map((d, i) => (
+                  {WEEKLY_SCHEDULE.map((d: ScheduleDay, i: number) => (
                     <div key={i} style={{ display: "flex", gap: "11px", padding: "9px 13px", borderBottom: i < WEEKLY_SCHEDULE.length - 1 ? "1px solid #161616" : "none" }}>
                       <div className="mono" style={{ fontSize: ".56rem", color: "#555", minWidth: "65px", paddingTop: "1px" }}>{d.day.toUpperCase()}</div>
                       <div>
@@ -518,10 +676,9 @@ export default function App() {
                 </div>
               )}
             </div>
-
             <div className="lbl" style={{ marginTop: "6px" }}>Session Detail</div>
-            {SESSION_TYPES.map((type) => {
-              const s = SESSIONS[type];
+            {SESSION_TYPES.map((type: string) => {
+              const s: SessionConfig = SESSIONS[type];
               const isOpen = selectedType === type;
               return (
                 <div key={type} className={`card ${isOpen ? "open" : ""}`} style={{ overflow: "hidden" }}>
@@ -546,7 +703,7 @@ export default function App() {
                           <span style={{ color: "#e8ff3a88" }}>⚗️ </span>{s.scienceNote}
                         </div>
                       </div>
-                      {s.structure.map((block, bi) => {
+                      {s.structure.map((block: Block, bi: number) => {
                         const key = `${type}-${bi}`;
                         const open = expandedBlock[key] !== true;
                         return (
@@ -557,7 +714,7 @@ export default function App() {
                             </div>
                             {open && (
                               <div style={{ padding: "0 11px 11px" }}>
-                                {block.exercises.map((ex, ei) => (
+                                {block.exercises.map((ex: Exercise, ei: number) => (
                                   <div key={ei} style={{ marginTop: "8px", padding: "9px", background: "#0d0d0d", border: "1px solid #181818" }}>
                                     <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "4px" }}>
                                       <span className="mono" style={{ fontSize: ".68rem", fontWeight: 700, color: ex.name.includes("🔥") ? "#e8ff3a" : "#f0ede8" }}>{ex.name}</span>
@@ -580,7 +737,7 @@ export default function App() {
                       })}
                       <div style={{ padding: "11px 13px", background: "#0c0c0c" }}>
                         <div className="lbl" style={{ marginBottom: "7px" }}>Progression Path</div>
-                        {s.progressions.map((p, i) => (
+                        {s.progressions.map((p: string, i: number) => (
                           <div key={i} className="mono" style={{ fontSize: ".54rem", color: "#777", marginBottom: "4px", paddingLeft: "7px", borderLeft: "2px solid #e8ff3a33", lineHeight: 1.6 }}>{p}</div>
                         ))}
                       </div>
@@ -612,7 +769,7 @@ export default function App() {
             <div>
               <div className="lbl">01 — Session Type</div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "5px" }}>
-                {SESSION_TYPES.map((t) => (
+                {SESSION_TYPES.map((t: string) => (
                   <button key={t} className={`tbtn ${logForm.type === t ? "on" : ""}`}
                     onClick={() => setLogForm((f) => ({ ...f, type: t, completedExercises: [] }))}>
                     {SESSIONS[t].emoji} {t}
@@ -623,13 +780,13 @@ export default function App() {
             <div>
               <div className="lbl">02 — Duration (min)</div>
               <input className="inp" type="number" placeholder="e.g. 42" value={logForm.duration}
-                onChange={(e) => setLogForm((f) => ({ ...f, duration: e.target.value }))} />
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLogForm((f) => ({ ...f, duration: e.target.value }))} />
             </div>
             {logForm.type && (
               <div>
                 <div className="lbl">03 — Exercises Completed</div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
-                  {SESSIONS[logForm.type].structure.flatMap((b) => b.exercises).map((ex) => (
+                  {SESSIONS[logForm.type].structure.flatMap((b: Block) => b.exercises).map((ex: Exercise) => (
                     <button key={ex.name} className={`chip ${logForm.completedExercises.includes(ex.name) ? "on" : ""}`}
                       onClick={() => toggleExercise(ex.name)}>
                       {logForm.completedExercises.includes(ex.name) ? "✓ " : ""}{ex.name}
@@ -641,7 +798,7 @@ export default function App() {
             <div>
               <div className="lbl">04 — Intensity</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
-                {INTENSITY_OPTIONS.map((i) => (
+                {INTENSITY_OPTIONS.map((i: string) => (
                   <button key={i} className={`ibtn ${logForm.intensity === i ? "on" : ""}`}
                     onClick={() => setLogForm((f) => ({ ...f, intensity: i }))}>{i}</button>
                 ))}
@@ -650,7 +807,7 @@ export default function App() {
             <div>
               <div className="lbl">05 — Notes</div>
               <textarea className="inp" placeholder="PRs, how you felt, what to improve..."
-                value={logForm.notes} onChange={(e) => setLogForm((f) => ({ ...f, notes: e.target.value }))} />
+                value={logForm.notes} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setLogForm((f) => ({ ...f, notes: e.target.value }))} />
             </div>
             <button className="sbtn" onClick={handleLog} disabled={!logForm.type || !logForm.intensity}>Save Session →</button>
           </div>
@@ -660,7 +817,7 @@ export default function App() {
         {view === "history" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
             {sessions.length === 0 && <div className="mono" style={{ fontSize: ".67rem", color: "#444", padding: "34px 0" }}>No sessions yet — go crush one.</div>}
-            {sessions.map((s) => (
+            {sessions.map((s: LoggedSession) => (
               <div key={s.id} className={`card ${expandedSession === s.id ? "open" : ""}`}
                 style={{ padding: "12px", cursor: "pointer" }}
                 onClick={() => setExpandedSession(expandedSession === s.id ? null : s.id)}>
@@ -673,7 +830,7 @@ export default function App() {
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                     <span className="mono" style={{ fontSize: ".58rem", color: "#e8ff3a" }}>{s.intensity?.split(" ")[0]}</span>
-                    <button className="dbtn" onClick={(e) => { e.stopPropagation(); persist(sessions.filter((x) => x.id !== s.id)); if (expandedSession === s.id) setExpandedSession(null); }}>DEL</button>
+                    <button className="dbtn" onClick={(e: React.MouseEvent) => { e.stopPropagation(); persist(sessions.filter((x: LoggedSession) => x.id !== s.id)); if (expandedSession === s.id) setExpandedSession(null); }}>DEL</button>
                   </div>
                 </div>
                 {expandedSession === s.id && (
@@ -682,7 +839,7 @@ export default function App() {
                       <div style={{ marginBottom: "8px" }}>
                         <div className="lbl">Completed</div>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
-                          {s.completedExercises.map((ex) => (
+                          {s.completedExercises.map((ex: string) => (
                             <span key={ex} style={{ fontFamily: "'Space Mono',monospace", fontSize: ".52rem", padding: "2px 6px", border: "1px solid #2a2a2a", color: "#777" }}>{ex}</span>
                           ))}
                         </div>
@@ -701,7 +858,7 @@ export default function App() {
         {view === "stats" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "6px" }}>
-              {[["Sessions", sessions.length], ["Total Min", totalMins], ["Avg Min", sessions.length ? Math.round(totalMins / sessions.length) : 0]].map(([l, v]) => (
+              {([["Sessions", sessions.length], ["Total Min", totalMins], ["Avg Min", sessions.length ? Math.round(totalMins / sessions.length) : 0]] as [string, number][]).map(([l, v]) => (
                 <div key={l} style={{ border: "1px solid #1e1e1e", background: "#0f0f0f", padding: "12px" }}>
                   <div className="hdr" style={{ fontSize: "2.2rem", color: "#e8ff3a" }}>{v}</div>
                   <div className="mono" style={{ fontSize: ".5rem", letterSpacing: ".12em", color: "#555", marginTop: "1px" }}>{l}</div>
@@ -712,13 +869,13 @@ export default function App() {
               <div style={{ border: "1px solid #1e1e1e", background: "#0f0f0f", padding: "12px" }}>
                 <div className="lbl" style={{ marginBottom: "6px" }}>Daily Protein Target</div>
                 <div className="hdr" style={{ fontSize: "2rem", color: "#e8ff3a" }}>{protein.low}–{protein.high}g</div>
-                <div className="mono" style={{ fontSize: ".52rem", color: "#666", marginTop: "2px" }}>Based on {protein.kg}kg bodyweight · 1.6–2.2g/kg/day</div>
+                <div className="mono" style={{ fontSize: ".52rem", color: "#666", marginTop: "2px" }}>Based on {protein.kg}kg · 1.6–2.2g/kg/day</div>
               </div>
             )}
             <div>
               <div className="lbl" style={{ marginBottom: "10px" }}>By Session Type</div>
-              {SESSION_TYPES.map((t) => {
-                const count = sessions.filter((s) => s.type === t).length;
+              {SESSION_TYPES.map((t: string) => {
+                const count = sessions.filter((s: LoggedSession) => s.type === t).length;
                 const pct = sessions.length ? (count / sessions.length) * 100 : 0;
                 return (
                   <div key={t} style={{ marginBottom: "9px" }}>
@@ -734,7 +891,7 @@ export default function App() {
             {sessions.length > 0 && (
               <div>
                 <div className="lbl" style={{ marginBottom: "7px" }}>Recent Sessions</div>
-                {sessions.slice(0, 6).map((s) => (
+                {sessions.slice(0, 6).map((s: LoggedSession) => (
                   <div key={s.id} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid #131313" }}>
                     <span className="mono" style={{ fontSize: ".55rem", color: "#888" }}>{SESSIONS[s.type]?.emoji} {s.type}</span>
                     <span className="mono" style={{ fontSize: ".52rem", color: "#555" }}>{formatDate(s.createdAt)}{s.duration ? ` · ${s.duration}m` : ""}</span>
@@ -744,7 +901,95 @@ export default function App() {
             )}
           </div>
         )}
-      </div>
+
+        {/* ── SETTINGS ── */}
+        {view === "settings" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+
+            {/* Gear reminders */}
+            <div style={{ border: "1px solid #1e1e1e", background: "#0f0f0f", padding: "16px" }}>
+              <div className="lbl" style={{ marginBottom: "10px" }}>⚙️ Gear Reminders</div>
+              <div className="mono" style={{ fontSize: ".57rem", color: "#888", lineHeight: 1.7, marginBottom: "14px" }}>
+                Get a notification reminding you to train:<br />
+                <span style={{ color: "#e8ff3a" }}>Weekdays — 8:00am</span> &nbsp;·&nbsp; <span style={{ color: "#e8ff3a" }}>Weekends — 10:00am</span><br />
+                Each reminder includes today's session from your training plan.
+              </div>
+
+              {/* Permission not granted yet */}
+              {notifPermission !== "granted" && (
+                <div style={{ marginBottom: "12px" }}>
+                  {notifPermission === "denied" ? (
+                    <div style={{ background: "#1a0a0a", border: "1px solid #ff444444", padding: "12px" }}>
+                      <div className="mono" style={{ fontSize: ".57rem", color: "#ff6666", lineHeight: 1.7 }}>
+                        ⚠️ Notifications are blocked in your browser settings.<br />
+                        To enable: go to your browser settings → Notifications → allow this site.
+                      </div>
+                    </div>
+                  ) : (
+                    <button className="sbtn" onClick={requestNotifications}>
+                      Enable Reminders →
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Permission granted — toggle */}
+              {notifPermission === "granted" && (
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px", background: remindersEnabled ? "#1a1f00" : "#111", border: `1px solid ${remindersEnabled ? "#e8ff3a44" : "#2a2a2a"}`, marginBottom: "10px" }}>
+                    <div>
+                      <div className="mono" style={{ fontSize: ".62rem", fontWeight: 700, color: remindersEnabled ? "#e8ff3a" : "#666" }}>
+                        {remindersEnabled ? "✓ Reminders ON" : "Reminders OFF"}
+                      </div>
+                      <div className="mono" style={{ fontSize: ".54rem", color: "#555", marginTop: "2px" }}>
+                        {remindersEnabled ? "Weekdays 8am · Weekends 10am" : "Tap to activate"}
+                      </div>
+                    </div>
+                    <button
+                      onClick={toggleReminders}
+                      style={{ fontFamily: "'Space Mono',monospace", fontSize: ".6rem", fontWeight: 700, padding: "8px 14px", border: `1px solid ${remindersEnabled ? "#ff4444" : "#e8ff3a"}`, background: "transparent", color: remindersEnabled ? "#ff4444" : "#e8ff3a", cursor: "pointer" }}>
+                      {remindersEnabled ? "Turn Off" : "Turn On"}
+                    </button>
+                  </div>
+                  <div className="mono" style={{ fontSize: ".54rem", color: "#555", lineHeight: 1.7 }}>
+                    Note: reminders fire when the app is open or running in the background as a PWA. For most reliable delivery, add the app to your home screen.
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Today's session preview */}
+            <div style={{ border: "1px solid #1e1e1e", background: "#0f0f0f", padding: "14px" }}>
+              <div className="lbl" style={{ marginBottom: "8px" }}>Today's Session</div>
+              <div className="hdr" style={{ fontSize: "1.6rem", color: "#e8ff3a" }}>{getTodaySession()}</div>
+              <div className="mono" style={{ fontSize: ".55rem", color: "#555", marginTop: "4px" }}>
+                Reminder fires at <span style={{ color: "#f0ede8" }}>{getScheduledHour()}:00am</span> today
+              </div>
+            </div>
+
+            {/* Schedule summary */}
+            <div style={{ border: "1px solid #1e1e1e", background: "#0f0f0f", padding: "14px" }}>
+              <div className="lbl" style={{ marginBottom: "10px" }}>Reminder Schedule</div>
+              {[
+                { day: "Mon", time: "8:00am", session: "🏃 HIIT Run" },
+                { day: "Tue", time: "8:00am", session: "💪 Upper Body" },
+                { day: "Wed", time: "8:00am", session: "🧘 Active Recovery" },
+                { day: "Thu", time: "8:00am", session: "🦵 Lower Body" },
+                { day: "Fri", time: "8:00am", session: "😴 Rest day" },
+                { day: "Sat", time: "10:00am", session: "🔥 Full Body Circuit" },
+                { day: "Sun", time: "10:00am", session: "😴 Rest day" },
+              ].map((r, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: i < 6 ? "1px solid #161616" : "none" }}>
+                  <div style={{ display: "flex", gap: "12px" }}>
+                    <span className="mono" style={{ fontSize: ".57rem", color: "#555", minWidth: "28px" }}>{r.day}</span>
+                    <span className="mono" style={{ fontSize: ".57rem", color: "#888" }}>{r.session}</span>
+                  </div>
+                  <span className="mono" style={{ fontSize: ".57rem", color: "#e8ff3a" }}>{r.time}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       {saved && <div className="toast">✓ SESSION SAVED</div>}
     </div>
   );
